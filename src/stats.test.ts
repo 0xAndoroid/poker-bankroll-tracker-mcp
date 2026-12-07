@@ -72,16 +72,6 @@ function makeSimpleSession(
 }
 
 describe("computeProfit", () => {
-  it("accounts for rebuy costs", () => {
-    const session = makeCashGame({ buyin: 500, cashout: 1000, rebuy_cost: 300 });
-    expect(computeProfit(session)).toBe(200);
-  });
-
-  it("accounts for expenses", () => {
-    const session = makeCashGame({ buyin: 500, cashout: 800, expenses: 50 });
-    expect(computeProfit(session)).toBe(250);
-  });
-
   it("accounts for all cost components together", () => {
     const session = makeCashGame({
       buyin: 500,
