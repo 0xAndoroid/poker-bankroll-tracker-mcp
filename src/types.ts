@@ -16,7 +16,6 @@ export interface StackEntry {
 }
 
 export interface Session {
-  // All session types
   id: number;
   type: SessionType;
   start: string;
