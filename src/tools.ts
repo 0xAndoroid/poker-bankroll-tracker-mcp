@@ -32,7 +32,7 @@ export function registerTools(server: McpServer, client: PbtApiClient): void {
     "get_stats",
     {
       description:
-        "Compute aggregate statistics from poker sessions: total profit, win rate, average session profit, total sessions, breakdowns by location/stakes/month.",
+        "Compute aggregate statistics from poker sessions: total profit, win rate, average session profit, total sessions, breakdowns by location/stakes/month. Profit fields are null for totals or groups spanning multiple currencies.",
       inputSchema: sessionFilterSchema,
       annotations: { readOnlyHint: true },
     },

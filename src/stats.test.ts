@@ -192,6 +192,48 @@ describe("computeStats", () => {
     expect(stats.currencies).toEqual(["EUR", "USD"]);
   });
 
+  it("withholds profit only for totals and groups that mix currencies", () => {
+    const stats = computeStats([
+      makeCashGame({ id: 1, buyin: 100, cashout: 200 }),
+      makeCashGame({ id: 2, buyin: 100, cashout: 0, currency: "EUR", exchange_rate: 1.25 }),
+      makeCashGame({ id: 3, location: "Aria", buyin: 100, cashout: 100 }),
+    ]);
+    expect(stats.totalProfit).toBeNull();
+    expect(stats.avgSessionProfit).toBeNull();
+    expect(stats.winRate).toBe(33.33);
+    expect(stats.byLocation["Bellagio"]).toEqual({ sessions: 2, profit: null });
+    expect(stats.byLocation["Aria"]).toEqual({ sessions: 1, profit: 0 });
+    expect(stats.byStakes["NLH 1/2"]).toEqual({ sessions: 3, profit: null });
+    expect(stats.byMonth["2026-03"]).toEqual({ sessions: 3, profit: null });
+  });
+
+  it("does not count a decimal break-even session as a win", () => {
+    const session = makeCashGame({ buyin: 100, cashout: 110.2, expenses: 10.2 });
+    expect(computeProfit(session)).toBe(0);
+    expect(computeStats([session]).winRate).toBe(0);
+  });
+
+  it("rounds each breakdown only after summing fractional profits", () => {
+    const sessions = [
+      makeCashGame({ id: 1, currency: "KWD", buyin: 10, cashout: 11.004 }),
+      makeCashGame({ id: 2, currency: "KWD", buyin: 10, cashout: 9.004 }),
+    ];
+    const stats = computeStats(sessions);
+    expect(stats.totalProfit).toBe(0.01);
+    expect(stats.byLocation["Bellagio"].profit).toBe(0.01);
+    expect(stats.byStakes["NLH 1/2"].profit).toBe(0.01);
+    expect(stats.byMonth["2026-03"].profit).toBe(0.01);
+  });
+
+  it("rounds a half-cent average consistently across session orders", () => {
+    const a = makeSimpleSession("jackpot", { id: 1, amount: 1000 });
+    const b = makeSimpleSession("costs", { id: 2, amount: -1000 });
+    const c = makeSimpleSession("jackpot", { id: 3, amount: 10.06 });
+    const d = makeSimpleSession("costs", { id: 4, amount: -10 });
+    expect(computeStats([a, b, c, d]).avgSessionProfit).toBe(0.02);
+    expect(computeStats([a, c, b, d]).avgSessionProfit).toBe(0.02);
+  });
+
   it("handles session with empty location", () => {
     const sessions = [makeCashGame({ location: "" })];
     const stats = computeStats(sessions);

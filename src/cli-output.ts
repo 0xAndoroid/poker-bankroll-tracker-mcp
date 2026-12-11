@@ -25,9 +25,9 @@ export function renderSessionsTable(sessions: FormattedSession[]): string {
 export function renderStats(stats: Stats): string {
   const lines = [
     `totalSessions: ${stats.totalSessions}`,
-    `totalProfit: ${stats.totalProfit}`,
+    `totalProfit: ${stats.totalProfit ?? "N/A (mixed currencies)"}`,
     `winRate: ${stats.winRate}%`,
-    `avgSessionProfit: ${stats.avgSessionProfit}`,
+    `avgSessionProfit: ${stats.avgSessionProfit ?? "N/A (mixed currencies)"}`,
     `currencies: ${stats.currencies.length === 0 ? "none" : stats.currencies.join(",")}`,
   ];
 
@@ -53,13 +53,13 @@ export function renderReplaysTable(replays: Replay[]): string {
   return renderTable(["id", "date", "type", "game", "blinds", "private", "hub"], rows);
 }
 
-function renderBucketTable(buckets: Record<string, { sessions: number; profit: number }>): string {
+function renderBucketTable(buckets: Stats["byLocation"]): string {
   const rows = Object.entries(buckets)
     .sort(([left], [right]) => left.localeCompare(right))
     .map(([name, bucket]) => ({
       name,
       sessions: String(bucket.sessions),
-      profit: String(bucket.profit),
+      profit: String(bucket.profit ?? "N/A"),
     }));
 
   if (rows.length === 0) return "  none";
