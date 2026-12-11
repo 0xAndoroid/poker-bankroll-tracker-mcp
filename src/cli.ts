@@ -18,8 +18,6 @@ program
   .description("Fetch sessions, statistics, and hand replays from Poker Bankroll Tracker.")
   .version(packageVersion)
   .showHelpAfterError("\nRun with --help for usage.")
-  .showSuggestionAfterError()
-  .allowUnknownOption(false)
   .allowExcessArguments(false)
   .addHelpText(
     "after",
@@ -36,11 +34,7 @@ Examples:
   );
 
 addSessionFilterOptions(
-  program
-    .command("sessions")
-    .description("Fetch poker sessions with calculated profit/loss.")
-    .allowUnknownOption(false)
-    .allowExcessArguments(false),
+  program.command("sessions").description("Fetch poker sessions with calculated profit/loss."),
 )
   .option("--json", "Emit strict JSON to stdout and no other output")
   .addHelpText(
@@ -67,9 +61,7 @@ addSessionFilterOptions(
     .command("stats")
     .description(
       "Compute total profit, win rate, average session profit, and breakdowns by location/stakes/month.",
-    )
-    .allowUnknownOption(false)
-    .allowExcessArguments(false),
+    ),
 )
   .option("--json", "Emit strict JSON to stdout and no other output")
   .addHelpText(
@@ -89,13 +81,7 @@ Examples:
     process.stdout.write(`${json ? JSON.stringify(stats, null, 2) : renderStats(stats)}\n`);
   });
 
-addEntryFilterOptions(
-  program
-    .command("replays")
-    .description("Fetch saved poker hand replays.")
-    .allowUnknownOption(false)
-    .allowExcessArguments(false),
-)
+addEntryFilterOptions(program.command("replays").description("Fetch saved poker hand replays."))
   .option("--private", "Show only private replays")
   .option("--no-private", "Show only non-private replays")
   .option("--hub", "Show only replays published in the analysis hub")

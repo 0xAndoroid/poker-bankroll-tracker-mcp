@@ -69,7 +69,12 @@ export function parseDateFilter(value: string): string {
 }
 
 export function parseTypeFilter(value: string): string {
-  const values = parseCommaList(value, "type");
+  const values = value.split(",");
+  if (values.some((item) => item.length === 0 || item.trim() !== item)) {
+    throw new FilterValidationError(
+      `Invalid type "${value}". Use comma-separated values without spaces.`,
+    );
+  }
   const allowed = new Set<string>(SESSION_TYPES);
   const invalid = values.filter((item) => !allowed.has(item));
   if (invalid.length > 0) {
@@ -77,7 +82,7 @@ export function parseTypeFilter(value: string): string {
       `Invalid type "${invalid.join(",")}". Allowed: ${SESSION_TYPES.join(",")}.`,
     );
   }
-  return values.join(",");
+  return value;
 }
 
 export function parseCurrencyFilter(value: string): string {
@@ -104,16 +109,6 @@ export function validateDateFilters<T extends EntryFilters>(filters: T): T {
     start: filters.start == null ? undefined : parseDateFilter(filters.start),
     end: filters.end == null ? undefined : parseDateFilter(filters.end),
   };
-}
-
-function parseCommaList(value: string, label: string): string[] {
-  const values = value.split(",");
-  if (values.some((item) => item.length === 0 || item.trim() !== item)) {
-    throw new FilterValidationError(
-      `Invalid ${label} "${value}". Use comma-separated values without spaces.`,
-    );
-  }
-  return values;
 }
 
 function daysInMonth(year: number, month: number): number {

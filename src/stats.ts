@@ -42,20 +42,14 @@ export interface Stats {
   byMonth: Record<string, Bucket>;
 }
 
-export function computeStats(sessions: Session[]): Stats {
-  if (sessions.length === 0) {
-    return {
-      totalSessions: 0,
-      totalProfit: 0,
-      winRate: 0,
-      avgSessionProfit: 0,
-      currencies: [],
-      byLocation: {},
-      byStakes: {},
-      byMonth: {},
-    };
-  }
+function addToBucket(buckets: Record<string, Bucket>, key: string, profit: number): void {
+  const bucket = (buckets[key] ??= { sessions: 0, profit: 0 });
+  bucket.sessions++;
+  bucket.profit = round2(bucket.profit + profit);
+}
 
+export function computeStats(sessions: Session[]): Stats {
+  const totalSessions = sessions.length;
   let totalProfit = 0;
   let winningSessions = 0;
   const currencies = new Set<string>();
@@ -69,29 +63,16 @@ export function computeStats(sessions: Session[]): Stats {
     if (profit > 0) winningSessions++;
     currencies.add(session.currency);
 
-    const loc = session.location || "Unknown";
-    const locBucket = (byLocation[loc] ??= { sessions: 0, profit: 0 });
-    locBucket.sessions++;
-    locBucket.profit = round2(locBucket.profit + profit);
-
-    if (session.type === "cashgame") {
-      const stakes = formatStakes(session);
-      const stakesBucket = (byStakes[stakes] ??= { sessions: 0, profit: 0 });
-      stakesBucket.sessions++;
-      stakesBucket.profit = round2(stakesBucket.profit + profit);
-    }
-
-    const month = session.start.slice(0, 7);
-    const monthBucket = (byMonth[month] ??= { sessions: 0, profit: 0 });
-    monthBucket.sessions++;
-    monthBucket.profit = round2(monthBucket.profit + profit);
+    addToBucket(byLocation, session.location || "Unknown", profit);
+    if (session.type === "cashgame") addToBucket(byStakes, formatStakes(session), profit);
+    addToBucket(byMonth, session.start.slice(0, 7), profit);
   }
 
   return {
-    totalSessions: sessions.length,
+    totalSessions,
     totalProfit: round2(totalProfit),
-    winRate: round2((winningSessions / sessions.length) * 100),
-    avgSessionProfit: round2(totalProfit / sessions.length),
+    winRate: totalSessions === 0 ? 0 : round2((winningSessions / totalSessions) * 100),
+    avgSessionProfit: totalSessions === 0 ? 0 : round2(totalProfit / totalSessions),
     currencies: [...currencies].sort(),
     byLocation,
     byStakes,
