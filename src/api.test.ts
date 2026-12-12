@@ -150,6 +150,23 @@ describe("PbtApiClient", () => {
     expect(first).toEqual(second);
   });
 
+  it("expires cached sessions after 10 seconds even if the wall clock moves backward", async () => {
+    using wall = vi.spyOn(Date, "now").mockReturnValue(120_000);
+    using elapsed = vi.spyOn(performance, "now").mockReturnValue(0);
+    const fetchSpy = mockFetchOk([MOCK_SESSION]).mockResolvedValueOnce(Response.json({ data: [] }));
+    vi.stubGlobal("fetch", fetchSpy);
+
+    expect(await client.fetchSessions()).toEqual([]);
+
+    wall.mockReturnValue(69_999);
+    elapsed.mockReturnValue(9_999);
+    expect(await client.fetchSessions()).toEqual([]);
+
+    wall.mockReturnValue(70_000);
+    elapsed.mockReturnValue(10_000);
+    expect(await client.fetchSessions()).toEqual([MOCK_SESSION]);
+  });
+
   it("does not mix cache across different filters", async () => {
     const fetchSpy = mockFetchOk([MOCK_SESSION]);
     vi.stubGlobal("fetch", fetchSpy);

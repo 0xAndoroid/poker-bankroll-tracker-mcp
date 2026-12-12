@@ -48,7 +48,7 @@ export class PbtApiClient {
     }
     const cacheKey = url.search;
     const cached = cache.get(cacheKey);
-    if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+    if (cached && performance.now() - cached.timestamp < CACHE_TTL_MS) {
       return cached.data;
     }
 
@@ -82,7 +82,7 @@ export class PbtApiClient {
       throw new PbtApiError("API response is missing a data array.");
     }
     const data = body.data as T[];
-    cache.set(cacheKey, { data, timestamp: Date.now() });
+    cache.set(cacheKey, { data, timestamp: performance.now() });
     return data;
   }
 }
