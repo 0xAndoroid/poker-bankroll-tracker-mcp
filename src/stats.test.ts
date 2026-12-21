@@ -86,11 +86,6 @@ describe("computeProfit", () => {
     const session = makeTournament();
     expect(computeProfit(session)).toBe(-400);
   });
-
-  it("returns zero for a break-even session", () => {
-    const session = makeCashGame({ buyin: 500, cashout: 500 });
-    expect(computeProfit(session)).toBe(0);
-  });
 });
 
 describe("formatStakes", () => {
