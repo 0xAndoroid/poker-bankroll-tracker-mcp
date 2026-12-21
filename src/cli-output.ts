@@ -6,14 +6,14 @@ export function renderSessionsTable(sessions: FormattedSession[]): string {
   if (sessions.length === 0) return "No sessions found.";
 
   const rows = sessions.map((session) => ({
-    id: String(session.id ?? ""),
-    type: String(session.type ?? ""),
-    startedAt: String(session.startedAt ?? ""),
-    location: String(session.location ?? ""),
-    currency: String(session.currency ?? ""),
-    profit: String(session.profit ?? ""),
-    stakes: String(session.stakes ?? ""),
-    staking: session.staking == null ? "" : String(session.staking),
+    id: String(session.id),
+    type: session.type,
+    startedAt: session.startedAt,
+    location: session.location,
+    currency: session.currency,
+    profit: String(session.profit),
+    stakes: session.stakes ?? "",
+    staking: session.staking === undefined ? "" : String(session.staking),
   }));
 
   return renderTable(

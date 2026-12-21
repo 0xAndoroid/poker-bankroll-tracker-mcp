@@ -3,10 +3,28 @@ import { AuthError, NetworkError, PbtApiError, RateLimitError } from "./errors.j
 
 const BASE_URL = "https://api.pokerbankrolltracker.net/v1";
 const CACHE_TTL_MS = 10 * 1000;
+export const MAX_CACHE_ENTRIES = 64;
+export const REQUEST_TIMEOUT_MS = 15 * 1000;
 
 interface CacheEntry<T> {
   data: T[];
   timestamp: number;
+}
+
+function setCacheEntry<T>(cache: Map<string, CacheEntry<T>>, key: string, data: T[]): void {
+  const now = performance.now();
+  for (const [entryKey, entry] of cache) {
+    if (now - entry.timestamp >= CACHE_TTL_MS) {
+      cache.delete(entryKey);
+    }
+  }
+  cache.delete(key);
+  while (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey === undefined) break;
+    cache.delete(oldestKey);
+  }
+  cache.set(key, { data, timestamp: now });
 }
 
 export class PbtApiClient {
@@ -32,11 +50,6 @@ export class PbtApiClient {
     return this.fetchData("replays", { id, start, end, private: privacy, hub }, this.replaysCache);
   }
 
-  clearCache(): void {
-    this.sessionsCache.clear();
-    this.replaysCache.clear();
-  }
-
   private async fetchData<T>(
     endpoint: "sessions" | "replays",
     filters: Record<string, string | number | boolean | undefined>,
@@ -48,14 +61,19 @@ export class PbtApiClient {
     }
     const cacheKey = url.search;
     const cached = cache.get(cacheKey);
-    if (cached && performance.now() - cached.timestamp < CACHE_TTL_MS) {
-      return cached.data;
+    if (cached) {
+      if (performance.now() - cached.timestamp < CACHE_TTL_MS) {
+        return cached.data;
+      }
+      cache.delete(cacheKey);
     }
 
+    const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     let response: Response;
     try {
       response = await fetch(url, {
         headers: { Authorization: `Bearer ${this.apiKey}` },
+        signal,
       });
     } catch (error) {
       throw new NetworkError(error);
@@ -70,7 +88,13 @@ export class PbtApiClient {
       );
     }
 
-    const body: unknown = await response.json().catch(() => {
+    const body: unknown = await response.json().catch((error: unknown) => {
+      if (signal.aborted) {
+        throw new NetworkError(signal.reason ?? error);
+      }
+      if (error instanceof Error && error.name === "TimeoutError") {
+        throw new NetworkError(error);
+      }
       throw new PbtApiError("API returned invalid JSON.");
     });
     if (
@@ -82,7 +106,7 @@ export class PbtApiClient {
       throw new PbtApiError("API response is missing a data array.");
     }
     const data = body.data as T[];
-    cache.set(cacheKey, { data, timestamp: performance.now() });
+    setCacheEntry(cache, cacheKey, data);
     return data;
   }
 }

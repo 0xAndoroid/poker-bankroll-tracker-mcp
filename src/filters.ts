@@ -13,21 +13,36 @@ export class FilterValidationError extends Error {
 
 const idSchema = z.int().positive();
 
+function parsedStringSchema(parser: (value: string) => string) {
+  return z.string().transform((value, ctx) => {
+    try {
+      return parser(value);
+    } catch (error) {
+      ctx.addIssue({
+        code: "custom",
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return z.NEVER;
+    }
+  });
+}
+
 const entryFilterSchema = {
   id: idSchema.describe("ID of a specific entry (positive integer)").optional(),
-  start: z.string().describe("Start date (YYYY-MM-DD)").optional(),
-  end: z.string().describe("End date (YYYY-MM-DD)").optional(),
+  start: parsedStringSchema(parseDateFilter).describe("Start date (YYYY-MM-DD)").optional(),
+  end: parsedStringSchema(parseDateFilter).describe("End date (YYYY-MM-DD)").optional(),
 };
 
 export const sessionFilterSchema = z.strictObject({
   ...entryFilterSchema,
-  type: z
-    .string()
+  type: parsedStringSchema(parseTypeFilter)
     .describe(
       "Session type: cashgame, tournament, payout, costs, casinogame, jackpot (comma-separated)",
     )
     .optional(),
-  currency: z.string().describe("Currency filter: ISO codes (comma-separated)").optional(),
+  currency: parsedStringSchema(parseCurrencyFilter)
+    .describe("Currency filter: ISO codes (comma-separated)")
+    .optional(),
   staking: z.boolean().describe("Filter by staking status (true or false)").optional(),
 });
 
@@ -40,14 +55,22 @@ export const replayFilterSchema = z.strictObject({
     .optional(),
 });
 
-export function parseIdFilter(value: string): number {
-  const id = Number(value);
-  if (!/^[1-9][0-9]*$/.test(value) || !idSchema.safeParse(id).success) {
+function validateIdFilter(id: number): number {
+  if (!idSchema.safeParse(id).success) {
     throw new FilterValidationError(
       "Invalid ID. Expected a positive safe integer in decimal notation.",
     );
   }
   return id;
+}
+
+export function parseIdFilter(value: string): number {
+  if (!/^[1-9][0-9]*$/.test(value)) {
+    throw new FilterValidationError(
+      "Invalid ID. Expected a positive safe integer in decimal notation.",
+    );
+  }
+  return validateIdFilter(Number(value));
 }
 
 export function parseDateFilter(value: string): string {
@@ -106,6 +129,7 @@ export function validateSessionFilters(filters: SessionFilters): SessionFilters 
 export function validateDateFilters<T extends EntryFilters>(filters: T): T {
   return {
     ...filters,
+    id: filters.id == null ? undefined : validateIdFilter(filters.id),
     start: filters.start == null ? undefined : parseDateFilter(filters.start),
     end: filters.end == null ? undefined : parseDateFilter(filters.end),
   };

@@ -1,7 +1,45 @@
-import type { Session } from "./types.js";
+import type { Session, SessionType, StackEntry } from "./types.js";
 import { computeProfit, formatStakes } from "./stats.js";
 
-export type FormattedSession = Record<string, unknown>;
+export interface FormattedSession {
+  id: number;
+  type: SessionType;
+  startedAt: string;
+  endedAt?: string;
+  location: string;
+  locationType: string;
+  currency: string;
+  profit: number;
+  private: boolean;
+  exchangeRate?: number;
+  staking?: boolean;
+  amount?: number;
+  buyin?: number;
+  cashout?: number;
+  rebuys?: number;
+  rebuyCost?: number;
+  expenses?: number;
+  game?: string;
+  limit?: string;
+  tableSize?: string;
+  handsPerHour?: number;
+  smallBlind?: number;
+  bigBlind?: number;
+  ante?: number;
+  stackHistory?: StackEntry[];
+  stakingPlayer?: string;
+  sharesIncome?: number;
+  sharesOutgoing?: number;
+  stakes?: string;
+  thirdBlind?: number;
+  expensesInChips?: number;
+  addonCost?: number;
+  bountyWon?: number;
+  place?: number;
+  itm?: number;
+  players?: number;
+  startStack?: number;
+}
 
 export function formatSession(session: Session): FormattedSession {
   const result: FormattedSession = {

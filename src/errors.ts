@@ -24,7 +24,12 @@ export class RateLimitError extends PbtApiError {
 
 export class NetworkError extends PbtApiError {
   constructor(cause: unknown) {
-    const detail = cause instanceof Error ? cause.message : "Unknown network error";
+    const detail =
+      cause instanceof Error && cause.name === "TimeoutError"
+        ? "Request timed out"
+        : cause instanceof Error
+          ? cause.message
+          : "Unknown network error";
     super(`Network error: ${detail}`);
     this.name = "NetworkError";
     this.cause = cause;

@@ -4,6 +4,9 @@ import {
   parseDateFilter,
   parseIdFilter,
   parseTypeFilter,
+  replayFilterSchema,
+  sessionFilterSchema,
+  validateDateFilters,
   validateSessionFilters,
 } from "./filters.js";
 
@@ -50,5 +53,38 @@ describe("filter parsing", () => {
       currency: "USD",
       staking: false,
     });
+  });
+
+  it("validates id inside validateDateFilters and validateSessionFilters", () => {
+    expect(validateDateFilters({ id: 42 })).toEqual({ id: 42 });
+    for (const id of [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+      expect(() => validateDateFilters({ id })).toThrow(/Invalid ID/);
+      expect(() => validateSessionFilters({ id })).toThrow(/Invalid ID/);
+    }
+  });
+
+  it("enforces full filter contracts in Zod schemas", () => {
+    expect(
+      sessionFilterSchema.parse({
+        id: 7,
+        start: "2026-01-01",
+        end: "2026-01-31",
+        type: "cashgame,tournament",
+        currency: "usd,eur",
+        staking: false,
+      }),
+    ).toEqual({
+      id: 7,
+      start: "2026-01-01",
+      end: "2026-01-31",
+      type: "cashgame,tournament",
+      currency: "USD,EUR",
+      staking: false,
+    });
+
+    expect(sessionFilterSchema.safeParse({ start: "2026-02-29" }).success).toBe(false);
+    expect(sessionFilterSchema.safeParse({ type: "cashgame,invalid" }).success).toBe(false);
+    expect(sessionFilterSchema.safeParse({ currency: "US" }).success).toBe(false);
+    expect(replayFilterSchema.safeParse({ end: "2026-13-01" }).success).toBe(false);
   });
 });

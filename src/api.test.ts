@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { PbtApiClient } from "./api.js";
+import { MAX_CACHE_ENTRIES, PbtApiClient } from "./api.js";
 import { AuthError, RateLimitError, NetworkError, PbtApiError } from "./errors.js";
 import type { Session } from "./types.js";
 
@@ -129,6 +129,44 @@ describe("PbtApiClient", () => {
     await expect(client.fetchSessions()).rejects.toThrow(NetworkError);
   });
 
+  it("passes an abort signal and surfaces request timeouts as NetworkError", async () => {
+    const fetchSpy = vi
+      .fn()
+      .mockRejectedValue(
+        new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+      );
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await expect(client.fetchSessions()).rejects.toThrow(NetworkError);
+    await expect(client.fetchSessions()).rejects.toThrow(/timed out/i);
+    const [, init] = fetchSpy.mock.calls[0];
+    expect(init.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("surfaces body-read AbortError as timeout NetworkError when the timeout signal aborts", async () => {
+    const controller = new AbortController();
+    using _timeout = vi.spyOn(AbortSignal, "timeout").mockReturnValue(controller.signal);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => {
+          controller.abort(
+            new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+          );
+          return Promise.reject(new DOMException("The operation was aborted", "AbortError"));
+        },
+      }),
+    );
+
+    await expect(client.fetchSessions()).rejects.toThrow(
+      new NetworkError(
+        new DOMException("The operation was aborted due to timeout", "TimeoutError"),
+      ),
+    );
+  });
+
   it("reports malformed JSON without including API body text", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("not JSON")));
     await expect(client.fetchReplays()).rejects.toThrow(/^API returned invalid JSON\.$/);
@@ -185,14 +223,40 @@ describe("PbtApiClient", () => {
     expect(await client.fetchReplays({ id: 1 })).toEqual([]);
   });
 
-  it("refetches after cache is cleared", async () => {
+  it("evicts the oldest cached entry when the cache reaches MAX_CACHE_ENTRIES", async () => {
+    using _elapsed = vi.spyOn(performance, "now").mockReturnValue(0);
     const fetchSpy = mockFetchOk([MOCK_SESSION]);
     vi.stubGlobal("fetch", fetchSpy);
 
-    await client.fetchSessions();
-    client.clearCache();
-    await client.fetchSessions();
+    for (let id = 1; id <= MAX_CACHE_ENTRIES + 1; id++) {
+      await client.fetchSessions({ id });
+    }
+    expect(fetchSpy).toHaveBeenCalledTimes(MAX_CACHE_ENTRIES + 1);
 
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    await client.fetchSessions({ id: 2 });
+    expect(fetchSpy).toHaveBeenCalledTimes(MAX_CACHE_ENTRIES + 1);
+
+    await client.fetchSessions({ id: 1 });
+    expect(fetchSpy).toHaveBeenCalledTimes(MAX_CACHE_ENTRIES + 2);
+  });
+
+  it("prunes expired entries on write before evicting live entries", async () => {
+    using elapsed = vi.spyOn(performance, "now").mockReturnValue(0);
+    const fetchSpy = mockFetchOk([MOCK_SESSION]);
+    vi.stubGlobal("fetch", fetchSpy);
+
+    await client.fetchSessions({ id: 1 });
+
+    elapsed.mockReturnValue(5_000);
+    for (let id = 2; id <= MAX_CACHE_ENTRIES; id++) {
+      await client.fetchSessions({ id });
+    }
+
+    elapsed.mockReturnValue(10_000);
+    await client.fetchSessions({ id: MAX_CACHE_ENTRIES + 1 });
+    expect(fetchSpy).toHaveBeenCalledTimes(MAX_CACHE_ENTRIES + 1);
+
+    await client.fetchSessions({ id: 2 });
+    expect(fetchSpy).toHaveBeenCalledTimes(MAX_CACHE_ENTRIES + 1);
   });
 });
